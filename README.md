@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio Chatbot RAG
 
-## Getting Started
+Chatbot bilingue (FR/EN) intégré au portfolio d'Augustin FACHEHOUN — assistant IA alimenté par **RAG** (Gemini + Supabase pgvector).
 
-First, run the development server:
+## Fonctionnalités
+
+- Widget chat flottant avec streaming
+- RAG : recherche vectorielle sur `content/` (about, skills, projets)
+- Fallback baseline si Supabase absent
+- Garde-fous (salaire, hors scope)
+- Page `/how-it-works` — explication du pipeline
+
+## Démarrage local
 
 ```bash
+npm install
+cp .env.example .env.local   # puis remplir les clés
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Variables requises — voir [`.env.example`](./.env.example).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run test:supabase   # vérifie Supabase
+npm run ingest          # indexe content/ → Supabase
+npm run eval:rag        # 16 tests retrieval + guardrails
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Commande | Description |
+|----------|-------------|
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build production |
+| `npm run lint` | ESLint |
+| `npm run ingest` | Indexation RAG (local → Supabase) |
+| `npm run eval:rag` | Évaluation retrieval |
+| `npm run test:supabase` | Test connexion + RPC |
 
-To learn more about Next.js, take a look at the following resources:
+## Documentation
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Fichier | Sujet |
+|---------|-------|
+| [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) | **Déploiement Vercel (Phase 8)** |
+| [docs/ROADMAP.md](./docs/ROADMAP.md) | Phases du projet |
+| [docs/RAG_MODES.md](./docs/RAG_MODES.md) | Mode RAG vs baseline |
+| [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md) | Configuration Supabase |
+| [docs/GEMINI_SETUP.md](./docs/GEMINI_SETUP.md) | Configuration Gemini |
+| [docs/TESTING.md](./docs/TESTING.md) | Tests et tuning |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Déploiement Vercel
 
-## Deploy on Vercel
+Voir **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** pour le guide complet.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Résumé :
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Importer le repo sur [vercel.com/new](https://vercel.com/new)
+2. Configurer `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+3. Redéployer
+4. Lancer `npm run ingest` en local (même Supabase que la prod)
+
+## Stack
+
+Next.js 16 · TypeScript · Tailwind v4 · Google Gemini · Supabase pgvector · Vercel
