@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChatInput } from "@/components/chat/ChatInput";
-import { ChatAvatarIcon } from "@/components/chat/ChatAvatarIcon";
-import { ChatLauncherButton } from "@/components/chat/ChatLauncherButton";
+import { ChatLauncherButton, ChatLauncherIcon } from "@/components/chat/ChatLauncherButton";
 import { ChatMessages } from "@/components/chat/ChatMessages";
 import { LocaleFlag } from "@/components/LocaleFlag";
 import { ChatApiError, streamChatMessage } from "@/lib/chat/client";
 import { getSalaryRefusal, isSalaryQuestion } from "@/lib/chat/guardrails";
-import { GEMINI_QUOTA_ERROR_CODE } from "@/lib/gemini";
 import type { ApiChatMessage } from "@/lib/chat/validation";
 import { getUi, suggestedQuestions } from "@/lib/i18n";
 import type { ChatMessage, Locale } from "@/lib/types";
@@ -98,9 +96,7 @@ export function ChatWidget() {
         let errorMessage: string = text.errorGeneric;
 
         if (error instanceof ChatApiError) {
-          if (error.code === GEMINI_QUOTA_ERROR_CODE) {
-            errorMessage = text.errorGeminiUnavailable;
-          } else if (error.status === 429) {
+          if (error.status === 429) {
             errorMessage = text.errorRateLimit;
           } else if (error.status === 503) {
             errorMessage = text.errorNotConfigured;
@@ -147,8 +143,8 @@ export function ChatWidget() {
           >
             <header className="flex items-center gap-3 bg-forest px-4 py-3.5 text-forest-foreground">
               <div className="relative shrink-0">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white">
-                  <ChatAvatarIcon className="h-7 w-7" />
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-glow">
+                  <ChatLauncherIcon className="h-7 w-7" />
                 </div>
                 <span
                   className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-forest bg-glow"
