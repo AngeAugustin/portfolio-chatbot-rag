@@ -8,12 +8,14 @@ interface ChatApiResponse {
 
 interface ChatApiErrorBody {
   error: string;
+  code?: string;
 }
 
 export class ChatApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
     this.name = "ChatApiError";
@@ -37,7 +39,7 @@ export async function sendChatMessage(
       "error" in data && data.error
         ? data.error
         : "Failed to generate a response.";
-    throw new ChatApiError(message, response.status);
+    throw new ChatApiError(message, response.status, "code" in data ? data.code : undefined);
   }
 
   if (!("reply" in data) || !data.reply) {
@@ -63,13 +65,17 @@ export async function streamChatMessage(
 
   if (!response.ok) {
     let message = "Failed to generate a response.";
+    let code: string | undefined;
+
     try {
       const data = (await response.json()) as ChatApiErrorBody;
       if (data.error) message = data.error;
+      code = data.code;
     } catch {
       // Stream error body may not be JSON
     }
-    throw new ChatApiError(message, response.status);
+
+    throw new ChatApiError(message, response.status, code);
   }
 
   if (!response.body) {

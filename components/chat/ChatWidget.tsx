@@ -8,6 +8,7 @@ import { ChatMessages } from "@/components/chat/ChatMessages";
 import { LocaleFlag } from "@/components/LocaleFlag";
 import { ChatApiError, streamChatMessage } from "@/lib/chat/client";
 import { getSalaryRefusal, isSalaryQuestion } from "@/lib/chat/guardrails";
+import { GEMINI_QUOTA_ERROR_CODE } from "@/lib/gemini";
 import type { ApiChatMessage } from "@/lib/chat/validation";
 import { getUi, suggestedQuestions } from "@/lib/i18n";
 import type { ChatMessage, Locale } from "@/lib/types";
@@ -96,7 +97,9 @@ export function ChatWidget() {
         let errorMessage: string = text.errorGeneric;
 
         if (error instanceof ChatApiError) {
-          if (error.status === 429) {
+          if (error.code === GEMINI_QUOTA_ERROR_CODE) {
+            errorMessage = text.errorGeminiUnavailable;
+          } else if (error.status === 429) {
             errorMessage = text.errorRateLimit;
           } else if (error.status === 503) {
             errorMessage = text.errorNotConfigured;

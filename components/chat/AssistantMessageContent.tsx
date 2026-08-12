@@ -7,10 +7,12 @@ interface AssistantMessageContentProps {
   isStreaming?: boolean;
 }
 
-function renderBoldMarkdown(text: string): ReactNode[] {
+const LINK_PATTERN = /\[([^\]]+)\]\(([^)]+)\)/g;
+
+function renderBoldMarkdown(text: string, keyStart = 0): ReactNode[] {
   const nodes: ReactNode[] = [];
   let remaining = text;
-  let key = 0;
+  let key = keyStart;
 
   while (remaining.length > 0) {
     const open = remaining.indexOf("**");
@@ -41,13 +43,48 @@ function renderBoldMarkdown(text: string): ReactNode[] {
   return nodes;
 }
 
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+
+  for (const match of text.matchAll(LINK_PATTERN)) {
+    const index = match.index ?? 0;
+
+    if (index > lastIndex) {
+      nodes.push(...renderBoldMarkdown(text.slice(lastIndex, index), key));
+      key += 100;
+    }
+
+    nodes.push(
+      <a
+        key={key++}
+        href={match[2]}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-medium text-glow underline underline-offset-2 transition hover:opacity-80"
+      >
+        {match[1]}
+      </a>,
+    );
+
+    lastIndex = index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(...renderBoldMarkdown(text.slice(lastIndex), key));
+  }
+
+  return nodes;
+}
+
 export function AssistantMessageContent({
   content,
   isStreaming = false,
 }: AssistantMessageContentProps) {
   return (
     <span className="whitespace-pre-wrap">
-      {renderBoldMarkdown(content)}
+      {renderInlineMarkdown(content)}
       {isStreaming && (
         <span
           className="ml-0.5 inline-block h-4 w-[2px] animate-pulse bg-glow align-middle"

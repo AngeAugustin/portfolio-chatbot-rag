@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { getSalaryRefusal, isSalaryQuestion, sanitizeAssistantReply } from "@/lib/chat/guardrails";
+import { getFaqReply } from "@/lib/chat/faq";
 import { buildSystemPrompt } from "@/lib/chat/systemPrompt";
 import { chatRequestSchema } from "@/lib/chat/validation";
 import { loadKnowledgeBase } from "@/lib/content/loadKnowledge";
-import { generateChatReply, isGeminiConfigured, streamChatReply } from "@/lib/gemini";
+import { generateChatReply, isGeminiConfigured, isGeminiRateLimitError, openChatStream, GEMINI_QUOTA_ERROR_CODE } from "@/lib/gemini";
 import { buildRagSystemPrompt } from "@/lib/rag/prompt";
 import { retrieveRelevantChunks } from "@/lib/rag/retrieve";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -44,15 +45,65 @@ async function buildPromptForRequest(
   };
 }
 
-export async function POST(request: Request) {
-  try {
-    if (!isGeminiConfigured()) {
-      return NextResponse.json(
-        { error: "AI service is not configured." },
-        { status: 503 },
-      );
-    }
+function geminiQuotaResponse(
+  extraHeaders: Record<string, string> = {},
+): NextResponse {
+  return NextResponse.json(
+    { error: "Gemini quota exceeded.", code: GEMINI_QUOTA_ERROR_CODE },
+    {
+      status: 429,
+      headers: {
+        ...extraHeaders,
+        "X-Error-Code": GEMINI_QUOTA_ERROR_CODE,
+      },
+    },
+  );
+}
 
+function faqResponse(
+  reply: string,
+  wantsStream: boolean,
+  extraHeaders: Record<string, string>,
+): Response {
+  const headers = {
+    ...extraHeaders,
+    "X-Chat-Mode": "faq",
+  };
+
+  if (wantsStream) {
+    return new Response(reply, {
+      headers: {
+        ...headers,
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
+    });
+  }
+
+  return NextResponse.json({ reply }, { headers });
+}
+
+async function tryFaqResponse(
+  locale: "fr" | "en",
+  message: string,
+  wantsStream: boolean,
+  extraHeaders: Record<string, string>,
+): Promise<Response | null> {
+  const faqReply = await getFaqReply(locale, message);
+  if (!faqReply) return null;
+
+  return faqResponse(faqReply, wantsStream, extraHeaders);
+}
+
+export async function POST(request: Request) {
+  let faqContext: {
+    locale: "fr" | "en";
+    lastUserMessage: string;
+    wantsStream: boolean;
+    responseHeaders: Record<string, string>;
+  } | null = null;
+
+  try {
     const clientIp = getClientIp(request);
     const rateLimit = checkRateLimit(clientIp);
 
@@ -89,15 +140,48 @@ export async function POST(request: Request) {
       );
     }
 
+    const acceptHeader = request.headers.get("accept") ?? "";
+    const wantsStream =
+      acceptHeader.includes("text/plain") ||
+      acceptHeader.includes("text/event-stream");
+
+    const responseHeaders: Record<string, string> = {
+      "X-RateLimit-Remaining": String(rateLimit.remaining),
+    };
+
+    faqContext = {
+      locale,
+      lastUserMessage,
+      wantsStream,
+      responseHeaders,
+    };
+
     if (isSalaryQuestion(lastUserMessage)) {
       return NextResponse.json(
         { reply: getSalaryRefusal(locale) },
         {
           headers: {
-            "X-RateLimit-Remaining": String(rateLimit.remaining),
+            ...responseHeaders,
             "X-Chat-Mode": isSupabaseConfigured() ? "rag" : "baseline",
           },
         },
+      );
+    }
+
+    const faqEarly = await tryFaqResponse(
+      locale,
+      lastUserMessage,
+      wantsStream,
+      responseHeaders,
+    );
+    if (faqEarly) {
+      return faqEarly;
+    }
+
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        { error: "AI service is not configured." },
+        { status: 503 },
       );
     }
 
@@ -106,15 +190,7 @@ export async function POST(request: Request) {
       lastUserMessage,
     );
 
-    const acceptHeader = request.headers.get("accept") ?? "";
-    const wantsStream =
-      acceptHeader.includes("text/plain") ||
-      acceptHeader.includes("text/event-stream");
-
-    const responseHeaders = {
-      "X-RateLimit-Remaining": String(rateLimit.remaining),
-      "X-Chat-Mode": mode,
-    };
+    responseHeaders["X-Chat-Mode"] = mode;
 
     if (!wantsStream) {
       const rawReply = await generateChatReply(systemPrompt, messages);
@@ -125,11 +201,34 @@ export async function POST(request: Request) {
 
     const encoder = new TextEncoder();
 
+    let geminiStream;
+    try {
+      geminiStream = await openChatStream(systemPrompt, messages);
+    } catch (error) {
+      if (isGeminiRateLimitError(error)) {
+        const faqFallback = await tryFaqResponse(
+          locale,
+          lastUserMessage,
+          wantsStream,
+          responseHeaders,
+        );
+        if (faqFallback) {
+          return faqFallback;
+        }
+
+        return geminiQuotaResponse(responseHeaders);
+      }
+      throw error;
+    }
+
     const stream = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of streamChatReply(systemPrompt, messages)) {
-            controller.enqueue(encoder.encode(chunk));
+          for await (const chunk of geminiStream) {
+            const text = chunk.text;
+            if (text) {
+              controller.enqueue(encoder.encode(text));
+            }
           }
           controller.close();
         } catch (error) {
@@ -147,6 +246,22 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("[/api/chat]", error);
+
+    if (isGeminiRateLimitError(error)) {
+      if (faqContext) {
+        const faqFallback = await tryFaqResponse(
+          faqContext.locale,
+          faqContext.lastUserMessage,
+          faqContext.wantsStream,
+          faqContext.responseHeaders,
+        );
+        if (faqFallback) {
+          return faqFallback;
+        }
+      }
+
+      return geminiQuotaResponse(faqContext?.responseHeaders ?? {});
+    }
 
     return NextResponse.json(
       { error: "Failed to generate a response." },

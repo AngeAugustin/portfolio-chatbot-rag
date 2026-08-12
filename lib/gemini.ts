@@ -2,6 +2,8 @@ import { GoogleGenAI } from "@google/genai";
 
 import type { ApiChatMessage } from "@/lib/chat/validation";
 
+export { GEMINI_QUOTA_ERROR_CODE, isGeminiRateLimitError } from "@/lib/gemini/errors";
+
 let client: GoogleGenAI | null = null;
 
 export function isGeminiConfigured(): boolean {
@@ -63,17 +65,24 @@ export async function generateChatReply(
   return reply;
 }
 
-export async function* streamChatReply(
+export async function openChatStream(
   systemPrompt: string,
   messages: ApiChatMessage[],
-): AsyncGenerator<string> {
+) {
   const ai = getGeminiClient();
 
-  const stream = await ai.models.generateContentStream({
+  return ai.models.generateContentStream({
     model: CHAT_MODEL,
     contents: buildContents(messages),
     config: buildConfig(systemPrompt),
   });
+}
+
+export async function* streamChatReply(
+  systemPrompt: string,
+  messages: ApiChatMessage[],
+): AsyncGenerator<string> {
+  const stream = await openChatStream(systemPrompt, messages);
 
   for await (const chunk of stream) {
     const text = chunk.text;

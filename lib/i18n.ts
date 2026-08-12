@@ -28,6 +28,8 @@ export const ui = {
       "Désolé, une erreur s'est produite. Réessayez dans un instant ou contactez Augustin à hello@augustinfachehoun.dev.",
     errorRateLimit:
       "Trop de messages envoyés. Patientez quelques minutes avant de réessayer.",
+    errorGeminiUnavailable:
+      "L'assistant est temporairement indisponible. Réessayez un peu plus tard.",
     errorNotConfigured:
       "Le service IA n'est pas encore configuré. Ajoutez GEMINI_API_KEY dans .env.local.",
   },
@@ -56,6 +58,8 @@ export const ui = {
       "Sorry, something went wrong. Try again in a moment or reach Augustin at hello@augustinfachehoun.dev.",
     errorRateLimit:
       "Too many messages sent. Please wait a few minutes before trying again.",
+    errorGeminiUnavailable:
+      "The assistant is temporarily unavailable. Please try again later.",
     errorNotConfigured:
       "The AI service is not configured yet. Add GEMINI_API_KEY to .env.local.",
   },
