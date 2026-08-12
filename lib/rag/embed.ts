@@ -1,7 +1,8 @@
 import {
   EMBEDDING_MODEL,
-  getGeminiClient,
+  withGeminiKeys,
 } from "@/lib/gemini";
+import { isGeminiRateLimitError } from "@/lib/gemini/errors";
 import { EMBEDDING_DIMENSIONS } from "@/lib/rag/types";
 
 export { EMBEDDING_MODEL };
@@ -17,17 +18,6 @@ let requestsInWindow = 0;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isRateLimitError(error: unknown): boolean {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : JSON.stringify(error);
-
-  return message.includes("429") || message.includes("RESOURCE_EXHAUSTED");
 }
 
 async function waitForQuota(requestCount: number): Promise<void> {
@@ -64,13 +54,13 @@ async function withRetry<T>(
       recordRequests(requestCount);
       return result;
     } catch (error) {
-      if (!isRateLimitError(error) || attempt === MAX_RETRIES) {
+      if (!isGeminiRateLimitError(error) || attempt === MAX_RETRIES) {
         throw error;
       }
 
       const waitMs = 65_000;
       console.log(
-        `   ⏳ Quota exceeded — retry ${attempt}/${MAX_RETRIES} in ${waitMs / 1000}s…`,
+        `   ⏳ All keys busy — retry ${attempt}/${MAX_RETRIES} in ${waitMs / 1000}s…`,
       );
       await sleep(waitMs);
       windowStart = Date.now();
@@ -87,15 +77,16 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   }
 
   return withRetry(async () => {
-    const ai = getGeminiClient();
-    const response = await ai.models.embedContent({
-      model: EMBEDDING_MODEL,
-      contents: texts,
-      config: {
-        outputDimensionality: EMBEDDING_DIMENSIONS,
-        taskType: "RETRIEVAL_DOCUMENT",
-      },
-    });
+    const response = await withGeminiKeys((ai) =>
+      ai.models.embedContent({
+        model: EMBEDDING_MODEL,
+        contents: texts,
+        config: {
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+          taskType: "RETRIEVAL_DOCUMENT",
+        },
+      }),
+    );
 
     const embeddings = (response.embeddings ?? []).map(
       (item) => item.values ?? [],
@@ -142,15 +133,16 @@ export async function embedTextsInBatches(
 
 export async function embedQuery(text: string): Promise<number[]> {
   const embeddings = await withRetry(async () => {
-    const ai = getGeminiClient();
-    const response = await ai.models.embedContent({
-      model: EMBEDDING_MODEL,
-      contents: [text],
-      config: {
-        outputDimensionality: EMBEDDING_DIMENSIONS,
-        taskType: "RETRIEVAL_QUERY",
-      },
-    });
+    const response = await withGeminiKeys((ai) =>
+      ai.models.embedContent({
+        model: EMBEDDING_MODEL,
+        contents: [text],
+        config: {
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+          taskType: "RETRIEVAL_QUERY",
+        },
+      }),
+    );
 
     return (response.embeddings ?? []).map((item) => item.values ?? []);
   }, 1);

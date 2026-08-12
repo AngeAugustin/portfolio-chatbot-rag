@@ -31,7 +31,7 @@ export const ui = {
     errorGeminiUnavailable:
       "L'assistant est temporairement indisponible. Réessayez un peu plus tard.",
     errorNotConfigured:
-      "Le service IA n'est pas encore configuré. Ajoutez GEMINI_API_KEY dans .env.local.",
+      "Le service IA n'est pas encore configuré. Ajoutez GEMINI_API_KEYS dans .env.local.",
   },
   en: {
     pageTitle: "Augustin FACHEHOUN",
@@ -61,7 +61,7 @@ export const ui = {
     errorGeminiUnavailable:
       "The assistant is temporarily unavailable. Please try again later.",
     errorNotConfigured:
-      "The AI service is not configured yet. Add GEMINI_API_KEY to .env.local.",
+      "The AI service is not configured yet. Add GEMINI_API_KEYS to .env.local.",
   },
 } as const satisfies Record<Locale, Record<string, string>>;
 

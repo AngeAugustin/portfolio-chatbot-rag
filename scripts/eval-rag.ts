@@ -4,6 +4,7 @@ import { evalTestCases, type EvalTestCase } from "../lib/eval/testCases";
 import { isSalaryQuestion } from "../lib/chat/guardrails";
 import { retrieveRelevantChunks } from "../lib/rag/retrieve";
 import { RAG_CONFIG } from "../lib/rag/config";
+import { getGeminiApiKeys } from "../lib/gemini";
 
 config({ path: ".env.local" });
 
@@ -100,12 +101,12 @@ async function evaluateRetrievalAsync(test: EvalTestCase): Promise<EvalResult> {
 }
 
 async function main() {
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiKeys = getGeminiApiKeys();
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!geminiKey || !supabaseUrl || !supabaseKey) {
-    console.error("❌ Missing env vars: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");
+  if (geminiKeys.length === 0 || !supabaseUrl || !supabaseKey) {
+    console.error("❌ Missing env vars: GEMINI_API_KEYS, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");
     process.exit(1);
   }
 

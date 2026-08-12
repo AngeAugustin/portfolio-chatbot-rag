@@ -79,13 +79,16 @@ export function ChatMessages({
 
       {waitingForFirstToken && (
         <div className="flex max-w-[90%] flex-col gap-1.5">
-          <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm">
+          <div
+            className="flex items-center rounded-2xl rounded-bl-md bg-card px-4 py-3 shadow-sm"
+            role="status"
+            aria-label={typingLabel}
+          >
             <span className="flex gap-1" aria-hidden="true">
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-glow [animation-delay:0ms]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-glow [animation-delay:150ms]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-glow [animation-delay:300ms]" />
             </span>
-            {typingLabel}
           </div>
         </div>
       )}

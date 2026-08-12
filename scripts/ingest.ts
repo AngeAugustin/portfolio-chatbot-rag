@@ -2,6 +2,7 @@ import { config } from "dotenv";
 
 import { loadContentFiles } from "@/lib/content/collectMarkdown";
 import { clearKnowledgeCache } from "@/lib/content/loadKnowledge";
+import { getGeminiApiKeys } from "@/lib/gemini";
 import { chunkAllContentFiles } from "@/lib/rag/chunk";
 import { embedTextsInBatches } from "@/lib/rag/embed";
 import {
@@ -13,13 +14,13 @@ import {
 config({ path: ".env.local" });
 
 async function main() {
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiKeys = getGeminiApiKeys();
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!geminiKey || !supabaseUrl || !supabaseKey) {
+  if (geminiKeys.length === 0 || !supabaseUrl || !supabaseKey) {
     console.error("❌ Missing environment variables in .env.local");
-    console.error("   Required: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");
+    console.error("   Required: GEMINI_API_KEYS, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");
     process.exit(1);
   }
 

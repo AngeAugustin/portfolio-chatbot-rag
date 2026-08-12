@@ -1,28 +1,20 @@
-import { GoogleGenAI } from "@google/genai";
-
 import type { ApiChatMessage } from "@/lib/chat/validation";
 
-export { GEMINI_QUOTA_ERROR_CODE, isGeminiRateLimitError } from "@/lib/gemini/errors";
+export { GEMINI_QUOTA_ERROR_CODE, GeminiKeysExhaustedError, isGeminiQuotaError, isGeminiRateLimitError } from "@/lib/gemini/errors";
+export {
+  getAvailableApiKeys,
+  getGeminiApiKeys,
+  getGeminiClientForKey,
+  isGeminiConfigured,
+  resetGeminiKeyPool,
+  withGeminiKeys,
+} from "@/lib/gemini/keys";
 
-let client: GoogleGenAI | null = null;
-
-export function isGeminiConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY);
-}
-
-export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
-
-  if (!client) {
-    client = new GoogleGenAI({ apiKey });
-  }
-
-  return client;
-}
+import {
+  getAvailableApiKeys,
+  getGeminiClientForKey,
+  withGeminiKeys,
+} from "@/lib/gemini/keys";
 
 export const CHAT_MODEL =
   process.env.GEMINI_CHAT_MODEL ?? "gemini-2.5-flash";
@@ -44,17 +36,28 @@ function buildConfig(systemPrompt: string) {
   };
 }
 
+/** Returns client for the first available key. */
+export function getGeminiClient() {
+  const apiKey = getAvailableApiKeys()[0];
+
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEYS is not configured or all keys are exhausted");
+  }
+
+  return getGeminiClientForKey(apiKey);
+}
+
 export async function generateChatReply(
   systemPrompt: string,
   messages: ApiChatMessage[],
 ): Promise<string> {
-  const ai = getGeminiClient();
-
-  const response = await ai.models.generateContent({
-    model: CHAT_MODEL,
-    contents: buildContents(messages),
-    config: buildConfig(systemPrompt),
-  });
+  const response = await withGeminiKeys((ai) =>
+    ai.models.generateContent({
+      model: CHAT_MODEL,
+      contents: buildContents(messages),
+      config: buildConfig(systemPrompt),
+    }),
+  );
 
   const reply = response.text?.trim();
 
@@ -69,13 +72,13 @@ export async function openChatStream(
   systemPrompt: string,
   messages: ApiChatMessage[],
 ) {
-  const ai = getGeminiClient();
-
-  return ai.models.generateContentStream({
-    model: CHAT_MODEL,
-    contents: buildContents(messages),
-    config: buildConfig(systemPrompt),
-  });
+  return withGeminiKeys((ai) =>
+    ai.models.generateContentStream({
+      model: CHAT_MODEL,
+      contents: buildContents(messages),
+      config: buildConfig(systemPrompt),
+    }),
+  );
 }
 
 export async function* streamChatReply(

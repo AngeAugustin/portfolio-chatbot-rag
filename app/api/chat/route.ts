@@ -5,7 +5,7 @@ import { getFaqReply } from "@/lib/chat/faq";
 import { buildSystemPrompt } from "@/lib/chat/systemPrompt";
 import { chatRequestSchema } from "@/lib/chat/validation";
 import { loadKnowledgeBase } from "@/lib/content/loadKnowledge";
-import { generateChatReply, isGeminiConfigured, isGeminiRateLimitError, openChatStream, GEMINI_QUOTA_ERROR_CODE } from "@/lib/gemini";
+import { generateChatReply, isGeminiConfigured, isGeminiQuotaError, openChatStream, GEMINI_QUOTA_ERROR_CODE } from "@/lib/gemini";
 import { buildRagSystemPrompt } from "@/lib/rag/prompt";
 import { retrieveRelevantChunks } from "@/lib/rag/retrieve";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -205,7 +205,7 @@ export async function POST(request: Request) {
     try {
       geminiStream = await openChatStream(systemPrompt, messages);
     } catch (error) {
-      if (isGeminiRateLimitError(error)) {
+      if (isGeminiQuotaError(error)) {
         const faqFallback = await tryFaqResponse(
           locale,
           lastUserMessage,
@@ -247,7 +247,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[/api/chat]", error);
 
-    if (isGeminiRateLimitError(error)) {
+    if (isGeminiQuotaError(error)) {
       if (faqContext) {
         const faqFallback = await tryFaqResponse(
           faqContext.locale,
